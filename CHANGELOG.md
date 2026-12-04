@@ -1,5 +1,13 @@
 # localidraw
 
+## 0.10.0
+
+### Minor Changes
+
+- [#66](https://github.com/edspencer/localidraw/pull/66) [`bf7f3fe`](https://github.com/edspencer/localidraw/commit/bf7f3fe207774b80e39c7c7aa248a7c38a3497f3) Thanks [@edspencer](https://github.com/edspencer)! - **Stamp a copy with C.** Press <kbd>C</kbd> and another copy of the last thing you added to the canvas (drawn, typed,
+  pasted or stamped: a shape with its label, a text, an arrow, a group) goes where the mouse is, the same size and
+  style, selected, and undone in one step. What was in the file when it opened, or came from disk since, doesn't count.
+
 ## 0.9.0
 
 ### Minor Changes
