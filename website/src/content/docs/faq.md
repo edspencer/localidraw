@@ -6,7 +6,8 @@ description: Common questions about Localidraw.
 ## Is this Excalidraw?
 
 It's Excalidraw's editor, version 0.18.1, bundled whole: the same tools, shortcuts, library and look. Localidraw adds
-the files around it: the folder, the Canvases sidebar, saving, and merging changes from disk. It isn't made by or
+the files around it: the folder, the Canvases sidebar, saving, and merging changes from disk, and one shortcut,
+<kbd>C</kbd>, to [stamp a copy](/canvases/#stamping-a-copy) of what you added last. It isn't made by or
 affiliated with the Excalidraw team.
 
 ## Can I open the files in excalidraw.com or VS Code?

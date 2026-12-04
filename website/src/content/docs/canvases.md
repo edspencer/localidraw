@@ -78,6 +78,19 @@ Each canvas has a menu: the **⋯** that shows when you point at its row, or a r
 
 Renaming, moving and deleting in your shell, file manager or git works as before: the list follows.
 
+## Stamping a copy
+
+<kbd>C</kbd> puts another copy of the last thing you added where the mouse is: draw one box, then point and press
+<kbd>C</kbd> for each of the rest. It's whatever you added last, drawn, typed, pasted or stamped: a shape (with its
+label), a text, an arrow, a pasted group. The copy is the same size and style, centred on the pointer (on the grid,
+when it's on), selected so you can type its label or move it, and one undo takes it away.
+
+- A label you add to a shape stamps the shape with it. An arrow's copy isn't bound to anything.
+- What was in the file when you opened it, or came from disk since, isn't something you added: <kbd>C</kbd> does
+  nothing until you add something.
+- It's Localidraw's, not Excalidraw's, so Excalidraw's Help doesn't list it. Excalidraw leaves <kbd>C</kbd> free; its
+  pen is <kbd>P</kbd> or <kbd>X</kbd>.
+
 ## The status, in the footer
 
 Next to the undo buttons, in small grey text:
