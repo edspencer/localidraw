@@ -1,7 +1,7 @@
 // The canvases: one Excalidraw, showing one .excalidraw file at a time, saving as you draw and merging changes made
 // on disk. Switching canvases swaps the scene in the same Excalidraw, rather than mounting a new one.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { CaptureUpdateAction, convertToExcalidrawElements, DefaultSidebar, Excalidraw, FONT_FAMILY, Footer, MainMenu, Sidebar, getCommonBounds, restoreAppState, restoreElements, serializeAsJSON } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, convertToExcalidrawElements, DefaultSidebar, Excalidraw, FONT_FAMILY, Footer, MainMenu, Sidebar, getCommonBounds, restoreAppState, restoreElements, serializeAsJSON, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState, BinaryFiles, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { getCanvas, NO_FILE, putCanvas, type Loaded } from "./api.ts";
@@ -10,6 +10,7 @@ import { CloseIcon, FoldersIcon } from "./icons.tsx";
 import { library } from "./library.ts";
 import { prefs } from "./prefs.ts";
 import { Offline, OFFLINE, Screen } from "./Screen.tsx";
+import { offsetTo, stamp, stampable, STAMP_KEY } from "./stamp.ts";
 
 const SAVE_AFTER_MS = 700;
 
@@ -103,6 +104,11 @@ type Session = {
   left?: Scene;
   /** Its file was deleted or moved on disk, and no move was found to follow: it isn't saved until it's put back. */
   gone?: boolean;
+  /** Every element id the canvas has had, so a change can tell what it added; and how many there were last time. */
+  seen: Set<string>;
+  seenCount: number;
+  /** The ids the last change that added anything added (drawn, typed, pasted or stamped): what a stamp copies. */
+  added: string[];
 };
 
 /** The parts of a file's appState that belong to the canvas (Excalidraw's own export keeps these). */
@@ -168,6 +174,7 @@ export function CanvasView({ path, sidebar, offline, onDiskChange, onMoved, cont
   /** The file's newer state into the canvas (on screen, or as it was left), keeping what was drawn here since. */
   const absorb = useCallback((s: Session, loaded: Loaded) => {
     const remote = restore(loaded.scene.elements);
+    for (const e of remote) s.seen.add(e.id); // what comes from disk was added there, not here
     const ex = api.current;
     if (s.left) {
       s.left = { ...s.left, elements: mergeScenes(s.left.elements, remote, s.base).elements, files: { ...s.left.files, ...(loaded.scene.files ?? {}) } };
@@ -346,7 +353,8 @@ export function CanvasView({ path, sidebar, offline, onDiskChange, onMoved, cont
     } else {
       const elements = restore(loaded!.scene.elements);
       s = { path: p, hash: loaded!.hash, base: versionsOf(elements), background: canvasAppState(loaded!.scene).viewBackgroundColor,
-        timer: undefined, saving: false, again: false, checked: 0, written: 0 };
+        timer: undefined, saving: false, again: false, checked: 0, written: 0,
+        seen: new Set(elements.map((e) => e.id)), seenCount: elements.length, added: [] };
       scene = { elements, files: loaded!.scene.files ?? {}, appState: canvasAppState(loaded!.scene) };
     }
     current.current = s;
@@ -485,9 +493,58 @@ export function CanvasView({ path, sidebar, offline, onDiskChange, onMoved, cont
     };
   }, []);
 
-  const onChange = useCallback((_elements: unknown, appState: AppState) => {
+  // The stamp key puts another copy of the last thing added where the mouse is (web/stamp.ts).
+  useEffect(() => {
+    let pointer: { clientX: number; clientY: number } | null = null; // over the canvas, or null when it's elsewhere
+    const track = (e: PointerEvent) => {
+      pointer = e.target instanceof HTMLCanvasElement && e.target.closest(".excalidraw") ? { clientX: e.clientX, clientY: e.clientY } : null;
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== STAMP_KEY || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      const ex = api.current, s = current.current;
+      if (!ex || !s) return;
+      const app = ex.getAppState();
+      if (app.viewModeEnabled || app.editingTextElement || app.newElement || app.multiElement || app.selectionElement
+        || app.selectedElementsAreBeingDragged || app.openDialog || app.contextMenu) return;
+      const originals = stampable(ex.getSceneElementsIncludingDeleted(), s.added);
+      if (!originals.length) return;
+      e.preventDefault();
+      e.stopPropagation();
+      // Where the mouse is, or the middle of the canvas when it's off it.
+      const at = viewportCoordsToSceneCoords(pointer ?? { clientX: app.offsetLeft + app.width / 2, clientY: app.offsetTop + app.height / 2 }, app);
+      const { dx, dy } = offsetTo(getCommonBounds(originals), at, app.gridModeEnabled ? app.gridSize : null);
+      const copies = stamp(originals, dx, dy);
+      // Selected, as a paste is: the shapes (a label goes with its shape), and each copied group as a whole.
+      const selected = copies.filter((c) => !(c.type === "text" && c.containerId));
+      ex.updateScene({
+        elements: [...ex.getSceneElementsIncludingDeleted(), ...copies],
+        appState: {
+          selectedElementIds: Object.fromEntries(selected.map((c) => [c.id, true as const])),
+          selectedGroupIds: Object.fromEntries(selected.flatMap((c) => c.groupIds.slice(-1)).map((g) => [g, true])),
+        },
+        captureUpdate: CaptureUpdateAction.IMMEDIATELY, // one undo takes it away
+      });
+    };
+    window.addEventListener("pointermove", track, true);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointermove", track, true);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  const onChange = useCallback((elements: readonly ExcalidrawElement[], appState: AppState) => {
     const s = current.current;
     if (!s) return;
+    // Deleted elements stay in the list, so anything added makes it longer: look for new ids only then.
+    if (elements.length !== s.seenCount) {
+      s.seenCount = elements.length;
+      const added = elements.filter((e) => !s.seen.has(e.id)).map((e) => e.id);
+      for (const id of added) s.seen.add(id);
+      if (added.length) s.added = added;
+    }
     prefs.remember(s.path, appState);
     clearTimeout(s.timer);
     s.timer = setTimeout(() => { s.timer = undefined; void save(s); }, SAVE_AFTER_MS);
