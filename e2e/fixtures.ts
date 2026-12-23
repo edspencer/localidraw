@@ -64,10 +64,14 @@ export const test = base.extend<Fixtures>({
 
 export { expect };
 
-/** Waits until Excalidraw is showing `path` and its fonts are in. */
+/**
+ * Waits until Excalidraw is showing `path`, its fonts are in, and a first open's fit has run: until then the view can
+ * still move, so a scene point read before it isn't where the mouse is after.
+ */
 export async function waitForCanvas(page: Page, path: string) {
   await page.waitForFunction((p) => window.localidraw?.path === p, path);
   await page.evaluate(() => document.fonts.ready);
+  await page.waitForFunction(() => !window.localidraw!.fitting());
 }
 
 /** The scene on screen, without deleted elements. */
