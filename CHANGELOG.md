@@ -1,5 +1,14 @@
 # localidraw
 
+## 0.10.1
+
+### Patch Changes
+
+- [#72](https://github.com/edspencer/localidraw/pull/72) [`80ddbf3`](https://github.com/edspencer/localidraw/commit/80ddbf38d87eec10318d272030bb5ef8dd01aab5) Thanks [@dependabot](https://github.com/apps/dependabot)! - **The Docker image for this release is published.** 0.10.0 reached npm, but its image push to
+  `ghcr.io/edspencer/localidraw` failed, so `:0.10.0` and `:latest` were never updated for it. This release publishes the
+  image again. Nothing else changes for people using Localidraw: it also carries development-tooling updates
+  (Playwright 1.66) and a fix for a flaky browser test.
+
 ## 0.10.0
 
 ### Minor Changes
