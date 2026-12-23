@@ -56,6 +56,8 @@ export type TestHandle = {
   library: () => string[];
   /** The Library in use: its path, as the server names it, and whether it's a file yet (web/library.ts). */
   libraryAt: () => { path: string; file: boolean };
+  /** Whether the fit a first open schedules (300 ms on) is still to come: until it runs, the view can still move. */
+  fitting: () => boolean;
   convertToExcalidrawElements: typeof convertToExcalidrawElements;
 };
 declare global { interface Window { localidraw?: TestHandle } }
@@ -162,6 +164,7 @@ export function CanvasView({ path, sidebar, offline, onDiskChange, onMoved, cont
   failedRef.current = failed;
   const api = useRef<ExcalidrawImperativeAPI | null>(null);
   const current = useRef<Session | null>(null); // the canvas on screen
+  const fitting = useRef(false); // the first open's fit is scheduled and hasn't run yet
   const leaving = useRef(new Map<string, Session>()); // canvases switched away from, until their last save is done
   const announced = useRef(new Map<string, string | null>()); // changes on disk heard while a canvas was loading
   // The other canvases changed on disk a moment ago, by content hash: where the open one went, if it was moved.
@@ -391,7 +394,7 @@ export function CanvasView({ path, sidebar, offline, onDiskChange, onMoved, cont
     window.localidraw = { path: s.path, api: a, convertToExcalidrawElements, saves: () => ({
       state: s.saving || s.again ? "saving" : s.timer !== undefined ? "due" : "idle", checked: s.checked, written: s.written,
       leaving: leaving.current.size,
-    }), library: library.ids, libraryAt: library.where };
+    }), library: library.ids, libraryAt: library.where, fitting: () => fitting.current };
   };
 
   // Each time the URL names another canvas: load it, then show it. Until then, the one before stays on screen.
@@ -586,7 +589,10 @@ export function CanvasView({ path, sidebar, offline, onDiskChange, onMoved, cont
         // Once the first canvas is in it (not yet, as it calls this).
         setTimeout(() => { if (current.current) remeasure(current.current); });
         void library.attach(a);
-        if (initial.fit) setTimeout(() => fitToView(a), 300);
+        if (initial.fit) {
+          fitting.current = true;
+          setTimeout(() => { fitToView(a); fitting.current = false; }, 300);
+        }
       }}
       onChange={onChange}
       onLibraryChange={library.changed}
