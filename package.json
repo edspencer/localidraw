@@ -56,7 +56,7 @@
     "changeset:version": "changeset version && npm install --package-lock-only --ignore-scripts"
   },
   "devDependencies": {
-    "@changesets/changelog-github": "^1.0.1",
+    "@changesets/changelog-github": "^2.0.1",
     "@changesets/cli": "^3.0.3",
     "@edspencer/cli-conformance": "^0.2.0",
     "@excalidraw/excalidraw": "0.18.1",
